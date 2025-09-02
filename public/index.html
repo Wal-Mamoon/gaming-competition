@@ -1,0 +1,117 @@
+<body>
+  <h1>Register for Competition</h1>
+  <input type="text" id="gamertag" placeholder="Enter gamertag" />
+  <button onclick="register()">Register</button>
+
+  <h2>Registered Players</h2>
+  <ul id="players"></ul>
+
+  <h2>Tournament Bracket</h2>
+  <button onclick="showBracket()">Generate Bracket</button>
+  <button onclick="resetTournament()">Reset Tournament</button>
+  <button onclick="clearAllPlayers()">Clear All Players</button>
+  <div id="bracket"></div>
+
+  <script>
+    let currentBracket = [];
+    let nextRound = [];
+    let roundNumber = 1;
+
+    async function register() {
+      const gamertag = document.getElementById("gamertag").value;
+      if (!gamertag) return;
+
+      await fetch("/api/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ gamertag })
+      });
+
+      document.getElementById("gamertag").value = "";
+      loadPlayers();
+    }
+
+    async function loadPlayers() {
+      const res = await fetch("/api/players");
+      const players = await res.json();
+
+      const list = document.getElementById("players");
+      list.innerHTML = "";
+      players.forEach(p => {
+        const li = document.createElement("li");
+        li.textContent = p;
+        list.appendChild(li);
+      });
+    }
+
+    async function showBracket() {
+      const res = await fetch("/api/bracket");
+      currentBracket = await res.json();
+      nextRound = [];
+      roundNumber = 1;
+      renderBracket();
+    }
+
+    function renderBracket() {
+      const container = document.getElementById("bracket");
+      container.innerHTML = `<h3>Round ${roundNumber}</h3>`;
+      
+      currentBracket.forEach(match => {
+        const div = document.createElement("div");
+        div.style.border = "1px solid #ccc";
+        div.style.padding = "10px";
+        div.style.margin = "5px";
+        div.style.display = "inline-block";
+        div.style.textAlign = "center";
+
+        div.innerHTML = `
+          <span onclick="pickWinner('${match[0]}')" style="cursor:pointer; color:blue;">${match[0]}</span>
+          <br>vs<br>
+          <span onclick="pickWinner('${match[1]}')" style="cursor:pointer; color:blue;">${match[1]}</span>
+        `;
+
+        container.appendChild(div);
+      });
+    }
+
+    function pickWinner(player) {
+      nextRound.push(player);
+
+      if (nextRound.length === currentBracket.length) {
+        if (nextRound.length === 1) {
+          document.getElementById("bracket").innerHTML = `
+            <h2>🏆 Champion: ${nextRound[0]} 🏆</h2>
+          `;
+          return;
+        }
+
+        currentBracket = [];
+        for (let i = 0; i < nextRound.length; i += 2) {
+          if (i + 1 < nextRound.length) {
+            currentBracket.push([nextRound[i], nextRound[i + 1]]);
+          } else {
+            currentBracket.push([nextRound[i], "BYE"]);
+          }
+        }
+        nextRound = [];
+        roundNumber++;
+        renderBracket();
+      }
+    }
+
+    function resetTournament() {
+      currentBracket = [];
+      nextRound = [];
+      roundNumber = 1;
+      document.getElementById("bracket").innerHTML = "<p>Tournament has been reset. Generate a new bracket!</p>";
+    }
+
+    async function clearAllPlayers() {
+      await fetch("/api/clear-players", { method: "POST" });
+      document.getElementById("players").innerHTML = "";
+      document.getElementById("bracket").innerHTML = "<p>All players cleared. Register new players to start again!</p>";
+    }
+
+    loadPlayers();
+  </script>
+</body>
